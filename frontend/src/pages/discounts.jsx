@@ -13,7 +13,11 @@ const Discounts = () => {
   const tableContainerRef = useRef(null);
   const [showModal, setShowModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const { discounts, setDiscounts, user } = useMainContext();
+  const { discounts, setDiscounts, user, fetchDiscounts, resourceLoading } = useMainContext();
+
+  useEffect(() => {
+    fetchDiscounts();
+  }, [fetchDiscounts]);
   const [selectedDiscount, setSelectedDiscount] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
@@ -218,6 +222,10 @@ const Discounts = () => {
                 ))}
               </tbody>
             </table>
+          ) : resourceLoading?.discounts ? (
+            <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
+              Loading discounts...
+            </div>
           ) : (
             <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
               No discounts found

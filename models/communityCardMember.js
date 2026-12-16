@@ -73,7 +73,7 @@ class CommunityCardMember {
   }
 
   static async findAll(filters = {}) {
-    const { parent_id, search } = filters;
+    const { parent_id, search, limit, offset } = filters;
     let sql = "SELECT * FROM community_card_members";
     const conditions = [];
     const values = [];
@@ -93,6 +93,16 @@ class CommunityCardMember {
 
     if (conditions.length) {
       sql += " WHERE " + conditions.join(" AND ");
+    }
+
+    sql += " ORDER BY id DESC";
+
+    const parsedLimit = limit !== undefined ? parseInt(limit, 10) : NaN;
+    const parsedOffset = offset !== undefined ? parseInt(offset, 10) : 0;
+    if (!Number.isNaN(parsedLimit) && parsedLimit > 0) {
+      const safeLimit = Math.min(parsedLimit, 200);
+      const safeOffset = !Number.isNaN(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
+      sql += ` LIMIT ${safeLimit} OFFSET ${safeOffset}`;
     }
 
     const [rows] = await pool.execute(sql, values);

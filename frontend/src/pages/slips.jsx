@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import UserUpdateModal from "../components/slips/updateModal";
 import DeleteModal from "../components/slips/deleteModal";
 import { useMainContext } from "../context/mainContext";
@@ -13,8 +13,28 @@ import { FaFilter, FaTimes, FaEllipsisV } from "react-icons/fa";
 const Slips = () => {
   const componentRef = useRef(null);
   const tableContainerRef = useRef(null);
-  const { allSlips, user, setDeleteSlips, today, deleteSlips, setAllSlips } =
-    useMainContext();
+  const {
+    allSlips,
+    user,
+    setDeleteSlips,
+    today,
+    deleteSlips,
+    setAllSlips,
+    fetchSlips: loadInitialSlips,
+    fetchDoctors,
+    fetchDiscounts,
+    fetchFees,
+    fetchServices,
+    resourceLoading,
+  } = useMainContext();
+
+  useEffect(() => {
+    loadInitialSlips();
+    fetchDoctors();
+    fetchDiscounts();
+    fetchFees();
+    fetchServices();
+  }, [loadInitialSlips, fetchDoctors, fetchDiscounts, fetchFees, fetchServices]);
   const [showModal, setShowModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [generatedSlip, setGeneratedSlip] = useState(null);
@@ -22,7 +42,7 @@ const Slips = () => {
   const [showFilter, setShowFilter] = useState(false);
   const [showNo, setShowNo] = useState(false);
   const [reasonSlip, setReasonSlip] = useState("");
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState(50);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [startShareDate, setStartShareDate] = useState(() => {
@@ -42,14 +62,17 @@ const Slips = () => {
   const [actionMenuId, setActionMenuId] = useState(null);
   const Icon = showFilter ? FaTimes : FaFilter;
 
-  const filteredBySearch =
-    allSlips?.filter((item) => {
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
-      const slipId = String(item?.id ?? "");
-      const patientName = (item?.patient_name ?? "").toLowerCase();
-      return slipId.includes(q) || patientName.includes(q);
-    }) ?? [];
+  const filteredBySearch = useMemo(() => {
+    if (!searchQuery.trim()) return allSlips ?? [];
+    const q = searchQuery.toLowerCase();
+    return (
+      allSlips?.filter((item) => {
+        const slipId = String(item?.id ?? "");
+        const patientName = (item?.patient_name ?? "").toLowerCase();
+        return slipId.includes(q) || patientName.includes(q);
+      }) ?? []
+    );
+  }, [allSlips, searchQuery]);
 
   useEffect(() => {
     const closeMenu = () => setActionMenuId(null);
@@ -268,16 +291,16 @@ const Slips = () => {
     printWindow.document.close();
   };
 
-  const limit = 100;
+  const limit = 50;
 
   const fetchSlips = async () => {
-    if (loading || !hasMore) return;
+    if (loading || !hasMore || resourceLoading?.slips) return;
     setLoading(true);
     try {
       const response = await axiosClient.get(
         `/api/patient-slips?limit=${limit}&offset=${offset}&deleted=false`
       );
-      const newSlips = response?.data;
+      const newSlips = response?.data || [];
       setAllSlips((prevSlips) => {
         const map = new Map();
 
@@ -301,11 +324,13 @@ const Slips = () => {
 
   useEffect(() => {
     const handleScroll = () => {
+      if (!tableContainerRef.current) return;
       const { scrollTop, scrollHeight, clientHeight } =
         tableContainerRef.current;
       if (
         scrollHeight - scrollTop <= clientHeight + 50 &&
         !loading &&
+        !resourceLoading?.slips &&
         hasMore
       ) {
         fetchSlips();
@@ -322,7 +347,7 @@ const Slips = () => {
         container.removeEventListener("scroll", handleScroll);
       }
     };
-  }, [loading, hasMore]);
+  }, [loading, hasMore, offset, resourceLoading?.slips]);
 
   const onDelete = async () => {
     try {
@@ -392,7 +417,10 @@ const Slips = () => {
 
         {showFilter && (
           <SearchSlip
-            setFilteredSearch={setAllSlips}
+            setFilteredSearch={(data) => {
+              setAllSlips(data);
+              setHasMore(false);
+            }}
             setShowNo={setShowNo}
             showNo={showNo}
             handlePrint={handlePrint}
@@ -400,6 +428,11 @@ const Slips = () => {
             setStartShareDate={setStartShareDate}
             endShareDate={endShareDate}
             setShareEndDate={setShareEndDate}
+            onClearFilter={() => {
+              setOffset(50);
+              setHasMore(true);
+              loadInitialSlips(true);
+            }}
           />
         )}
 
@@ -560,6 +593,10 @@ const Slips = () => {
                   ))}
                 </tbody>
               </table>
+            ) : resourceLoading?.slips ? (
+              <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
+                Loading slips...
+              </div>
             ) : (
               <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
                 No data found

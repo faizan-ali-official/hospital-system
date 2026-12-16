@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as yup from "yup";
@@ -14,10 +14,27 @@ const slipFieldClass =
 
 function CheckupSlip() {
   const componentRef = useRef(null);
+  const printTimerRef = useRef(null);
   const [loading, setLoading] = useState(false);
-  const { doctors, feesTypes, discounts, allSlips, setAllSlips } =
-    useMainContext();
+  const {
+    doctors,
+    feesTypes,
+    discounts,
+    setAllSlips,
+    fetchDoctors,
+    fetchFees,
+    fetchDiscounts,
+  } = useMainContext();
   const [generatedSlip, setGeneratedSlip] = useState(null);
+
+  useEffect(() => {
+    fetchDoctors();
+    fetchFees();
+    fetchDiscounts();
+    return () => {
+      if (printTimerRef.current) cancelAnimationFrame(printTimerRef.current);
+    };
+  }, [fetchDoctors, fetchFees, fetchDiscounts]);
 
   const printFn = useReactToPrint({
     documentTitle: `Patient Slip ${generatedSlip?.id}`,
@@ -73,6 +90,11 @@ function CheckupSlip() {
   });
 
   const onSubmitHandler = async (values, helpers) => {
+    if (!navigator.onLine) {
+      toast.error("You are offline. Please check your internet connection.");
+      return;
+    }
+
     const payload = { ...values, age: Number(values.age) };
     if (!payload.reference_token_no) {
       delete payload.reference_token_no;
@@ -80,26 +102,29 @@ function CheckupSlip() {
     if (!payload.discount_id) {
       delete payload.discount_id;
     }
-    let data;
+
     try {
       setLoading(true);
-      if (navigator.onLine) {
-        data = await axiosClient.post("/api/patient-slips/", payload);
-        allSlips.push({
-          ...data?.data?.data
-        });
-        helpers.resetForm();
-        setAllSlips(allSlips);
-        setGeneratedSlip(data?.data?.data);
-        toast.success("Slip generated successfully!");
-      } else {
-        saveDataOffline(newData);
+      const response = await axiosClient.post("/api/patient-slips/", payload);
+      const createdSlip = response?.data?.data;
+      if (createdSlip) {
+        setAllSlips((prev) => [{ ...createdSlip }, ...prev]);
+        setGeneratedSlip(createdSlip);
       }
-      setTimeout(() => {
-        printFn();
-      }, 1000);
+      helpers.resetForm();
+      toast.success("Slip generated successfully!");
+      if (printTimerRef.current) cancelAnimationFrame(printTimerRef.current);
+      printTimerRef.current = requestAnimationFrame(() => {
+        printTimerRef.current = requestAnimationFrame(() => {
+          printFn();
+        });
+      });
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message);
+      const msg =
+        error?.code === "ECONNABORTED"
+          ? "Request timed out on slow connection. Please check Slips before retrying."
+          : error?.response?.data?.message || error?.message || "Network error";
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

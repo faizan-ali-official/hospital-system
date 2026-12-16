@@ -13,7 +13,11 @@ const Users = () => {
   const tableContainerRef = useRef(null);
   const [showModal, setShowModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const { allUsers, setAllUsers, user } = useMainContext();
+  const { allUsers, setAllUsers, user, fetchUsers, resourceLoading } = useMainContext();
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
@@ -238,6 +242,10 @@ const Users = () => {
                 ))}
               </tbody>
             </table>
+          ) : resourceLoading?.users ? (
+            <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
+              Loading users...
+            </div>
           ) : (
             <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
               No users found

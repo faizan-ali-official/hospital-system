@@ -13,7 +13,11 @@ const Services = () => {
   const tableContainerRef = useRef(null);
   const [showModal, setShowModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const { services, setServices, user } = useMainContext();
+  const { services, setServices, user, fetchServices, resourceLoading } = useMainContext();
+
+  useEffect(() => {
+    fetchServices();
+  }, [fetchServices]);
   const [selectedService, setSelectedService] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
@@ -216,6 +220,10 @@ const Services = () => {
                 ))}
               </tbody>
             </table>
+          ) : resourceLoading?.services ? (
+            <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
+              Loading services...
+            </div>
           ) : (
             <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
               No services found

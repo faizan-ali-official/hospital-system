@@ -24,7 +24,7 @@ class AuthController {
   static async login(req, res) {
     try {
       const { username, password } = req.body;
-      const user = await User.findByUserName(username);
+      const user = await User.findByUsernameOrEmail(username.trim());
       if (!user) {
         return res.status(401).json({ message: "Invalid credentials." });
       }

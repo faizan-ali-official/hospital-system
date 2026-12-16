@@ -3,5 +3,17 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()]
+  plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom"],
+          forms: ["formik", "yup", "react-select"],
+          ui: ["react-pro-sidebar", "react-toastify"],
+          network: ["axios"],
+        },
+      },
+    },
+  },
 });

@@ -6,6 +6,7 @@ class FeesController {
       const fees = await Fees.findAll();
       return res.json(fees);
     } catch (err) {
+      console.error("FeesController error:", err);
       return res.status(500).json({ message: 'Server error.' });
     }
   }

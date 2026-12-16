@@ -19,8 +19,16 @@ class User {
 
   static async findByUserName(username) {
     const [rows] = await pool.execute(
-      `SELECT users.*, roles.name as role_name FROM users JOIN roles ON users.role_id = roles.id WHERE users.username Like ?`,
-      [`%${username}%`]
+      `SELECT users.*, roles.name as role_name FROM users JOIN roles ON users.role_id = roles.id WHERE users.username = ?`,
+      [username]
+    );
+    return rows[0];
+  }
+
+  static async findByUsernameOrEmail(identifier) {
+    const [rows] = await pool.execute(
+      `SELECT users.*, roles.name as role_name FROM users JOIN roles ON users.role_id = roles.id WHERE users.username = ? OR users.email = ? LIMIT 1`,
+      [identifier, identifier]
     );
     return rows[0];
   }

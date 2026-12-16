@@ -13,7 +13,11 @@ const Doctors = () => {
   const tableContainerRef = useRef(null);
   const [showModal, setShowModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const { doctors, setDoctors, user } = useMainContext();
+  const { doctors, setDoctors, user, fetchDoctors, resourceLoading } = useMainContext();
+
+  useEffect(() => {
+    fetchDoctors();
+  }, [fetchDoctors]);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
@@ -220,6 +224,10 @@ const Doctors = () => {
                 ))}
               </tbody>
             </table>
+          ) : resourceLoading?.doctors ? (
+            <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
+              Loading doctors...
+            </div>
           ) : (
             <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
               No doctors found

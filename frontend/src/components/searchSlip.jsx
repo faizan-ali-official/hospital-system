@@ -14,9 +14,27 @@ function SearchSlip({
   startShareDate,
   setStartShareDate,
   endShareDate,
-  setShareEndDate
+  setShareEndDate,
+  onClearFilter
 }) {
-  const { doctors, today, allUsers, discounts } = useMainContext();
+  const {
+    doctors,
+    today,
+    allUsers,
+    discounts,
+    fetchDoctors,
+    fetchUsers,
+    fetchDiscounts,
+  } = useMainContext();
+
+  useEffect(() => {
+    fetchDoctors();
+    if (isreport) {
+      fetchUsers();
+    } else {
+      fetchDiscounts();
+    }
+  }, [isreport, fetchDoctors, fetchUsers, fetchDiscounts]);
   const [doctorName, setDoctorName] = useState("");
   const [patientName, setPatientName] = useState("");
   const [user, setUser] = useState("");
@@ -80,12 +98,6 @@ function SearchSlip({
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (isreport) {
-      fetchFilteredSlips();
-    }
-  }, []);
 
   return (
     <>
@@ -193,7 +205,10 @@ function SearchSlip({
         {showNo && (
           <button
             type="button"
-            onClick={() => setShowNo(false)}
+            onClick={() => {
+              setShowNo(false);
+              onClearFilter?.();
+            }}
             className="mt-3 text-sm font-medium text-[#004aa3] hover:underline"
           >
             Clear filter

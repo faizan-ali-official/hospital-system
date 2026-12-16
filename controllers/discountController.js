@@ -24,6 +24,7 @@ class DiscountController {
           discount_percentage: percentage
         });
     } catch (err) {
+      console.error("DiscountController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -33,6 +34,7 @@ class DiscountController {
       const discounts = await Discount.findAll();
       return res.json(discounts);
     } catch (err) {
+      console.error("DiscountController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -46,6 +48,7 @@ class DiscountController {
       }
       return res.json({ discount });
     } catch (err) {
+      console.error("DiscountController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -71,6 +74,7 @@ class DiscountController {
         updatedDiscount
       });
     } catch (err) {
+      console.error("DiscountController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -85,6 +89,7 @@ class DiscountController {
       await Discount.delete(id);
       return res.json({ message: "Discount deleted successfully." });
     } catch (err) {
+      console.error("DiscountController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }

@@ -11,13 +11,23 @@ import MemberDetailModal from "../components/communityCard/memberDetailCard";
 const CommunityCard = () => {
   const navigate = useNavigate();
   const tableContainerRef = useRef(null);
-  const { user, communityCard, setCommunityCard } = useMainContext();
+  const {
+    user,
+    communityCard,
+    setCommunityCard,
+    fetchCommunityCards,
+    resourceLoading,
+  } = useMainContext();
+
+  useEffect(() => {
+    fetchCommunityCards();
+  }, [fetchCommunityCards]);
   const [showModal, setShowModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [searchCard, setSearchCard] = useState("");
   const [showFilter, setShowFilter] = useState(false);
   const [showNo, setShowNo] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState(50);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -32,16 +42,16 @@ const CommunityCard = () => {
     return () => document.removeEventListener("click", closeMenu);
   }, []);
 
-  const limit = 100;
+  const limit = 50;
 
   const fetchSlips = async () => {
-    if (loading || !hasMore) return;
+    if (loading || !hasMore || resourceLoading?.communityCard) return;
     setLoading(true);
     try {
       const response = await axiosClient.get(
-        `/api/community-cards?limit=${limit}&offset=${offset}&deleted=true`
+        `/api/community-cards?limit=${limit}&offset=${offset}`
       );
-      const newSlips = response?.data;
+      const newSlips = response?.data || [];
       setCommunityCard((prevSlips) => {
         const merged = [...prevSlips, ...newSlips];
         return [...new Map(merged.map((item) => [item.id, item])).values()];
@@ -52,7 +62,7 @@ const CommunityCard = () => {
       }
     } catch (err) {
       console.error(err);
-      toast.error("Failed to fetch more slips.");
+      toast.error("Failed to fetch more community cards.");
     } finally {
       setLoading(false);
     }
@@ -60,11 +70,13 @@ const CommunityCard = () => {
 
   useEffect(() => {
     const handleScroll = () => {
+      if (!tableContainerRef.current) return;
       const { scrollTop, scrollHeight, clientHeight } =
         tableContainerRef.current;
       if (
         scrollHeight - scrollTop <= clientHeight + 50 &&
         !loading &&
+        !resourceLoading?.communityCard &&
         hasMore
       ) {
         fetchSlips();
@@ -81,7 +93,7 @@ const CommunityCard = () => {
         container.removeEventListener("scroll", handleScroll);
       }
     };
-  }, [loading, hasMore]);
+  }, [loading, hasMore, offset, resourceLoading?.communityCard]);
 
   const onDelete = async () => {
     try {
@@ -326,6 +338,10 @@ const CommunityCard = () => {
                   ))}
                 </tbody>
               </table>
+            ) : resourceLoading?.communityCard ? (
+              <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
+                Loading community cards...
+              </div>
             ) : (
               <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
                 No data found

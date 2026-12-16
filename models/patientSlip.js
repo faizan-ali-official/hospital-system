@@ -18,6 +18,31 @@ class PatientSlip {
   }) {
     // If slip_type_name is 'appointment', store appointment fields
     if (slip_type_id === 1) {
+      if (token_no === undefined || token_no === null) {
+        const [result] = await pool.execute(
+          `INSERT INTO patient_slip (patient_name, doctor_id, fees_id, token_no, created_by, slip_type_id, age, gender, discount_id, updated_at)
+           SELECT ?, ?, ?, COALESCE(MAX(token_no), 0) + 1, ?, ?, ?, ?, ?, ?
+           FROM (
+             SELECT token_no
+             FROM patient_slip
+             WHERE created_at >= TIMESTAMP(DATE(DATE_SUB(NOW(), INTERVAL 2 HOUR)), '02:00:00')
+               AND created_at < TIMESTAMP(DATE_ADD(DATE(DATE_SUB(NOW(), INTERVAL 2 HOUR)), INTERVAL 1 DAY), '02:00:00')
+           ) AS today_tokens`,
+          [
+            patient_name,
+            doctor_id,
+            fees_id,
+            created_by,
+            slip_type_id,
+            age,
+            gender,
+            discount_id,
+            new Date(),
+          ]
+        );
+        return result.insertId;
+      }
+
       const [result] = await pool.execute(
         `INSERT INTO patient_slip (patient_name, doctor_id, fees_id, token_no, created_by, slip_type_id, age, gender, discount_id, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -137,12 +162,12 @@ class PatientSlip {
       params.push(id);
     }
     if (startDate) {
-      conditions.push("DATE(ps.created_at) >= ?");
-      params.push(startDate);
+      conditions.push("ps.created_at >= ?");
+      params.push(`${startDate} 00:00:00`);
     }
     if (endDate) {
-      conditions.push("DATE(ps.created_at) <= ?");
-      params.push(endDate);
+      conditions.push("ps.created_at <= ?");
+      params.push(`${endDate} 23:59:59`);
     }
     if (doctor_id) {
       conditions.push("ps.doctor_id = ?");
@@ -178,18 +203,48 @@ class PatientSlip {
       params.push(Number(discount_id));
     }
 
-    if (conditions.length > 0) {
-      sql += " WHERE " + conditions.join(" AND ");
+    const whereClause =
+      conditions.length > 0 ? " WHERE " + conditions.join(" AND ") : "";
+
+    const parsedLimit = limit !== undefined ? parseInt(limit, 10) : NaN;
+    const parsedOffset = offset !== undefined ? parseInt(offset, 10) : 0;
+
+    if (!Number.isNaN(parsedLimit) && parsedLimit > 0) {
+      const safeLimit = Math.min(parsedLimit, 200);
+      const safeOffset = !Number.isNaN(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
+
+      // Paginate distinct patient_slip rows first so joined services never skew LIMIT/OFFSET
+      const pagedSql = `
+        SELECT ps.*, 
+              d.id as doctor_id, d.doctor_name, d.specialization, 
+              f.id as fees_id, f.doctor_fee, st.type_name,
+              u.id as created_by, u.username as created_by_name,
+              ps.age, ps.gender, ps.deleted_at, ps.delete_note, 
+              ud.username as deleted_by,
+              s.id AS service_id, s.service_name, s.service_fees,
+              disc.id AS discount_id, disc.discount_name, disc.discount_percentage
+        FROM (
+          SELECT id FROM patient_slip ps
+          ${whereClause}
+          ORDER BY ps.created_at DESC, ps.id DESC
+          LIMIT ${safeLimit} OFFSET ${safeOffset}
+        ) paged
+        INNER JOIN patient_slip ps ON ps.id = paged.id
+        LEFT JOIN doctors d ON ps.doctor_id = d.id
+        LEFT JOIN fees f ON ps.fees_id = f.id
+        LEFT JOIN slip_type st ON ps.slip_type_id = st.id
+        LEFT JOIN users u ON ps.created_by = u.id
+        LEFT JOIN users ud ON ps.delete_by = ud.id
+        LEFT JOIN patient_has_service phs ON phs.patient_slip_id = ps.id
+        LEFT JOIN services s ON s.id = phs.service_id
+        LEFT JOIN discounts disc ON ps.discount_id = disc.id
+        ORDER BY ps.created_at DESC, ps.id DESC
+      `;
+      const [rows] = await pool.execute(pagedSql, params);
+      return rows;
     }
-    sql += " ORDER BY ps.created_at DESC";
-    if (limit) {
-      sql += " LIMIT ?";
-      params.push(Number(limit));
-      if (offset) {
-        sql += " OFFSET ?";
-        params.push(Number(offset));
-      }
-    }
+
+    sql += whereClause + " ORDER BY ps.created_at DESC, ps.id DESC";
     const [rows] = await pool.execute(sql, params);
     return rows;
   }
@@ -232,6 +287,73 @@ class PatientSlip {
     });
 
     return slip;
+  }
+
+  static async findCreatedById(id, slip_type_id) {
+    if (slip_type_id === 1) {
+      const [rows] = await pool.execute(
+        `
+        SELECT ps.*, 
+               d.id AS doctor_id, d.doctor_name, d.specialization, 
+               f.id AS fees_id, f.doctor_fee, st.type_name AS slip_type_name,
+               u.id AS created_by, u.username AS created_by_name,
+               ps.age, ps.gender, ps.deleted_at, ps.delete_note,
+               disc.id AS discount_id, disc.discount_name, disc.discount_percentage
+        FROM patient_slip ps
+        LEFT JOIN doctors d ON ps.doctor_id = d.id
+        LEFT JOIN fees f ON ps.fees_id = f.id
+        LEFT JOIN slip_type st ON ps.slip_type_id = st.id
+        LEFT JOIN users u ON ps.created_by = u.id
+        LEFT JOIN discounts disc ON ps.discount_id = disc.id
+        WHERE ps.id = ?
+        `,
+        [id]
+      );
+      if (!rows.length) return null;
+      return { ...rows[0], deleted_by_name: null, services: [] };
+    }
+
+    if (slip_type_id === 2) {
+      const [rows] = await pool.execute(
+        `
+        SELECT ps.*, 
+               d.id AS doctor_id, d.doctor_name, d.specialization, 
+               st.type_name AS slip_type_name,
+               u.id AS created_by, u.username AS created_by_name,
+               ps.age, ps.gender, ps.deleted_at, ps.delete_note,
+               s.id AS service_id, s.service_name, s.service_fees
+        FROM patient_slip ps
+        LEFT JOIN doctors d ON ps.doctor_id = d.id
+        LEFT JOIN slip_type st ON ps.slip_type_id = st.id
+        LEFT JOIN users u ON ps.created_by = u.id
+        LEFT JOIN patient_has_service phs ON phs.patient_slip_id = ps.id
+        LEFT JOIN services s ON s.id = phs.service_id
+        WHERE ps.id = ?
+        `,
+        [id]
+      );
+      if (!rows.length) return null;
+      const slip = {
+        ...rows[0],
+        doctor_fee: null,
+        deleted_by_name: null,
+        discount_name: null,
+        discount_percentage: null,
+        services: [],
+      };
+      rows.forEach((row) => {
+        if (row.service_id) {
+          slip.services.push({
+            id: row.service_id,
+            name: row.service_name,
+            fees: row.service_fees,
+          });
+        }
+      });
+      return slip;
+    }
+
+    return PatientSlip.findById(id);
   }
 
   static async update(
@@ -346,6 +468,8 @@ class PatientSlip {
     } catch (err) {
       await conn.rollback();
       throw err;
+    } finally {
+      conn.release();
     }
   }
 
@@ -400,7 +524,8 @@ class PatientSlip {
     const [rows] = await pool.execute(
       `SELECT MAX(token_no) as max_token 
      FROM patient_slip 
-     WHERE DATE(DATE_SUB(created_at, INTERVAL 2 HOUR)) = DATE(DATE_SUB(NOW(), INTERVAL 2 HOUR))`
+     WHERE created_at >= TIMESTAMP(DATE(DATE_SUB(NOW(), INTERVAL 2 HOUR)), '02:00:00')
+       AND created_at < TIMESTAMP(DATE_ADD(DATE(DATE_SUB(NOW(), INTERVAL 2 HOUR)), INTERVAL 1 DAY), '02:00:00')`
     );
 
     const maxToken = rows[0]?.max_token;
@@ -424,12 +549,12 @@ class PatientSlip {
       WHERE 1=1 AND ps.slip_type_id = 1 and ps.deleted_at is null`;
     const params = [];
     if (startDate) {
-      sql += " AND DATE(ps.created_at) >= ?";
-      params.push(startDate);
+      sql += " AND ps.created_at >= ?";
+      params.push(`${startDate} 00:00:00`);
     }
     if (endDate) {
-      sql += " AND DATE(ps.created_at) <= ?";
-      params.push(endDate);
+      sql += " AND ps.created_at <= ?";
+      params.push(`${endDate} 23:59:59`);
     }
     if (doctor_id) {
       sql += " AND ps.doctor_id = ?";
@@ -465,12 +590,12 @@ class PatientSlip {
     `;
     const params = [];
     if (startDate) {
-      sql += " AND DATE(ps.created_at) >= ?";
-      params.push(startDate);
+      sql += " AND ps.created_at >= ?";
+      params.push(`${startDate} 00:00:00`);
     }
     if (endDate) {
-      sql += " AND DATE(ps.created_at) <= ?";
-      params.push(endDate);
+      sql += " AND ps.created_at <= ?";
+      params.push(`${endDate} 23:59:59`);
     }
     if (doctor_id) {
       sql += " AND ps.doctor_id = ?";

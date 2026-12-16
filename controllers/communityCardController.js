@@ -27,7 +27,7 @@ class CommunityCardController {
 
   static async getMembers(req, res) {
     try {
-      const { parent_id, search } = req.query;
+      const { parent_id, search, limit, offset } = req.query;
       let parentFilter = undefined;
 
       if (parent_id === "null") {
@@ -44,7 +44,9 @@ class CommunityCardController {
 
       const members = await CommunityCardMember.findAll({
         parent_id: parentFilter,
-        search: search ? search.trim() : undefined
+        search: search ? search.trim() : undefined,
+        limit,
+        offset,
       });
       return res.json(members);
     } catch (err) {

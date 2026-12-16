@@ -21,6 +21,7 @@ class ServiceController {
         .status(201)
         .json({ id: ServiceId, service_name: name, service_fees: fees });
     } catch (err) {
+      console.error("ServiceController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -30,6 +31,7 @@ class ServiceController {
       const services = await Service.findAll();
       return res.json(services);
     } catch (err) {
+      console.error("ServiceController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -43,6 +45,7 @@ class ServiceController {
       }
       return res.json({ service });
     } catch (err) {
+      console.error("ServiceController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -68,6 +71,7 @@ class ServiceController {
         updatedService
       });
     } catch (err) {
+      console.error("ServiceController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -82,6 +86,7 @@ class ServiceController {
       await Service.delete(id);
       return res.json({ message: "Service deleted successfully." });
     } catch (err) {
+      console.error("ServiceController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }

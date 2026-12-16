@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as yup from "yup";
@@ -17,11 +17,27 @@ const slipFieldClass =
 
 function PharmacySlip() {
   const componentRef = useRef(null);
+  const printTimerRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [loader, setLoader] = useState(false);
 
-  const { doctors, services, allSlips, setAllSlips, theme } = useMainContext();
+  const {
+    doctors,
+    services,
+    setAllSlips,
+    theme,
+    fetchDoctors,
+    fetchServices,
+  } = useMainContext();
   const [generatedSlip, setGeneratedSlip] = useState(null);
+
+  useEffect(() => {
+    fetchDoctors();
+    fetchServices();
+    return () => {
+      if (printTimerRef.current) cancelAnimationFrame(printTimerRef.current);
+    };
+  }, [fetchDoctors, fetchServices]);
 
   const printFn = useReactToPrint({
     documentTitle: `Patient Slip ${generatedSlip?.id}`,
@@ -56,29 +72,44 @@ function PharmacySlip() {
         gender: d.gender || "",
         reference_token_no: d.id || ""
       }));
-
-      setLoader(false);
     } catch (err) {
       toast.error(err?.response?.data?.message || "Invalid reference number");
+    } finally {
       setLoader(false);
     }
   };
 
   const onSubmitHandler = async (values, helpers) => {
+    if (!navigator.onLine) {
+      toast.error("You are offline. Please check your internet connection.");
+      return;
+    }
+
     const payload = { ...values };
     if (!payload.notes) delete payload.notes;
     try {
       setLoading(true);
-      const data = await axiosClient.post("/api/patient-slips/", payload);
-      allSlips.push({ ...data?.data.data });
+      const response = await axiosClient.post("/api/patient-slips/", payload);
+      const createdSlip = response?.data?.data;
+      if (createdSlip) {
+        setAllSlips((prev) => [{ ...createdSlip }, ...prev]);
+        setGeneratedSlip(createdSlip);
+      }
       helpers.resetForm();
-      setAllSlips(allSlips);
-      setGeneratedSlip(data?.data?.data);
-      setTimeout(() => printFn(), 1000);
       toast.success("Slip generated successfully!");
+      if (printTimerRef.current) cancelAnimationFrame(printTimerRef.current);
+      printTimerRef.current = requestAnimationFrame(() => {
+        printTimerRef.current = requestAnimationFrame(() => {
+          printFn();
+        });
+      });
     } catch (error) {
       console.log(error);
-      toast.error(error?.response?.data?.message || error?.message);
+      const msg =
+        error?.code === "ECONNABORTED"
+          ? "Request timed out on slow connection. Please check Slips before retrying."
+          : error?.response?.data?.message || error?.message || "Network error";
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

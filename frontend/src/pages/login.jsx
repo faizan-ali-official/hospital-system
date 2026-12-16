@@ -26,12 +26,18 @@ function Login() {
       const data = await response.data;
       localStorage.setItem("accessToken", data?.accessToken);
       localStorage.setItem("user", JSON.stringify(data?.user));
-      await fetchUserProfile();
-      helpers.resetForm();
-      navigate("/", { replace: true });
+      const ok = await fetchUserProfile();
+      if (ok) {
+        helpers.resetForm();
+        navigate("/", { replace: true });
+      }
     } catch (error) {
       console.log(error);
-      toast.error(error?.response?.data?.message || error?.message);
+      const msg =
+        error?.code === "ECONNABORTED"
+          ? "Request timed out. Please check your connection and try again."
+          : error?.response?.data?.message || error?.message;
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

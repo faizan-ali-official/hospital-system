@@ -1,25 +1,32 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import RootLayout from "../layouts/RootLayout";
-import {
-  DoctorCreate,
-  Doctors,
-  Home,
-  Login,
-  Slips,
-  UserCreate,
-  Users,
-  Reports,
-  DeletedSlips,
-  Services,
-  ServiceCreate,
-  Discounts,
-  DiscountCreate,
-  CommunityCard,
-  CommunityCardCreate
-} from "../../pages";
+import Loader from "../loader/loader";
 import { useIsOnline } from "react-use-is-online";
 import { useMainContext } from "../../context/mainContext";
 import { HiChevronDown, HiBars3, HiSun, HiMoon } from "react-icons/hi2";
+
+const Home = lazy(() => import("../../pages/home"));
+const Login = lazy(() => import("../../pages/login"));
+const UserCreate = lazy(() => import("../../pages/userCreate"));
+const Users = lazy(() => import("../../pages/users"));
+const DoctorCreate = lazy(() => import("../../pages/doctorsCreate"));
+const Doctors = lazy(() => import("../../pages/doctors"));
+const Slips = lazy(() => import("../../pages/slips"));
+const Reports = lazy(() => import("../../pages/reports"));
+const DeletedSlips = lazy(() => import("../../pages/deletedSlip"));
+const Services = lazy(() => import("../../pages/services"));
+const ServiceCreate = lazy(() => import("../../pages/servicesCreate"));
+const Discounts = lazy(() => import("../../pages/discounts"));
+const DiscountCreate = lazy(() => import("../../pages/discountsCreate"));
+const CommunityCard = lazy(() => import("../../pages/communityCard"));
+const CommunityCardCreate = lazy(() => import("../../pages/communityCardCreate"));
+
+const PageLoader = () => (
+  <div className="min-h-[240px] flex items-center justify-center w-full h-full">
+    <Loader />
+  </div>
+);
 
 const pathToSection = {
   "/": "Home",
@@ -59,9 +66,11 @@ const RouterPage = () => {
 
   if (isLoginPage) {
     return (
-      <Routes>
-        <Route path="/login" element={<Login />} />
-      </Routes>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+        </Routes>
+      </Suspense>
     );
   }
 
@@ -113,39 +122,41 @@ const RouterPage = () => {
         </div>
       </header>
       <div className="flex-1 min-h-0 overflow-hidden">
-        <Routes>
-          {user?.id || isOffline ? (
-            <Route element={<RootLayout />}>
-              {user?.role === "admin" ? (
-                <>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/users" element={<Users />} />
-                  <Route path="/usercreate" element={<UserCreate />} />
-                  <Route path="/doctors" element={<Doctors />} />
-                  <Route path="/doctorcreate" element={<DoctorCreate />} />
-                  <Route path="/services" element={<Services />} />
-                  <Route path="/patientslip" element={<Slips />} />
-                  <Route path="/reports" element={<Reports />} />
-                  <Route path="/deletedslips" element={<DeletedSlips />} />
-                  <Route path="/servicecreate" element={<ServiceCreate />} />
-                  <Route path="/discounts" element={<Discounts />} />
-                  <Route path="/discountcreate" element={<DiscountCreate />} />
-                  <Route path="/communitycard" element={<CommunityCard />} />
-                  <Route
-                    path="/communitycardcreate"
-                    element={<CommunityCardCreate />}
-                  />
-                </>
-              ) : (
-                <>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/patientslip" element={<Slips />} />
-                  <Route path="/communitycard" element={<CommunityCard />} />
-                </>
-              )}
-            </Route>
-          ) : null}
-        </Routes>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            {user?.id || isOffline ? (
+              <Route element={<RootLayout />}>
+                {user?.role === "admin" ? (
+                  <>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/users" element={<Users />} />
+                    <Route path="/usercreate" element={<UserCreate />} />
+                    <Route path="/doctors" element={<Doctors />} />
+                    <Route path="/doctorcreate" element={<DoctorCreate />} />
+                    <Route path="/services" element={<Services />} />
+                    <Route path="/patientslip" element={<Slips />} />
+                    <Route path="/reports" element={<Reports />} />
+                    <Route path="/deletedslips" element={<DeletedSlips />} />
+                    <Route path="/servicecreate" element={<ServiceCreate />} />
+                    <Route path="/discounts" element={<Discounts />} />
+                    <Route path="/discountcreate" element={<DiscountCreate />} />
+                    <Route path="/communitycard" element={<CommunityCard />} />
+                    <Route
+                      path="/communitycardcreate"
+                      element={<CommunityCardCreate />}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/patientslip" element={<Slips />} />
+                    <Route path="/communitycard" element={<CommunityCard />} />
+                  </>
+                )}
+              </Route>
+            ) : null}
+          </Routes>
+        </Suspense>
       </div>
     </div>
   );

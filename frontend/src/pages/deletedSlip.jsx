@@ -1,10 +1,14 @@
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useMainContext } from "../context/mainContext";
 import { HiMagnifyingGlass, HiOutlinePrinter } from "react-icons/hi2";
 import { FaFilter, FaTimes } from "react-icons/fa";
 
 const DeletedSlips = () => {
-  const { deleteSlips } = useMainContext();
+  const { deleteSlips, fetchDeletedSlips, resourceLoading } = useMainContext();
+
+  useEffect(() => {
+    fetchDeletedSlips();
+  }, [fetchDeletedSlips]);
   const tableContainerRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
@@ -116,6 +120,10 @@ const DeletedSlips = () => {
                 ))}
               </tbody>
             </table>
+          ) : resourceLoading?.deleteSlips ? (
+            <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
+              Loading deleted slips...
+            </div>
           ) : (
             <div className="flex min-h-[320px] items-center justify-center text-slate-500 dark:text-slate-400">
               No deleted slips found

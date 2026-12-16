@@ -1,4 +1,5 @@
 import express from "express";
+import compression from "compression";
 import dotenv from "dotenv";
 import authRoutes from "./routes/auth.js";
 import userRoutes from "./routes/user.js";
@@ -19,6 +20,7 @@ const PORT = process.env.PORT || 3000;
 dotenv.config();
 
 const app = express();
+app.use(compression());
 app.use(express.json());
 app.use(
   cors({
@@ -40,16 +42,29 @@ app.use("/api/services", serviceRoutes);
 app.use("/api/discounts", discountRoutes);
 app.use("/api/community-cards", communityCardRoutes);
 
-app.use(express.static(path.resolve(path.join(__dirname, "./frontend/dist"))));
+const distDir = path.resolve(path.join(__dirname, "./frontend/dist"));
+app.use(
+  express.static(distDir, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith("index.html")) {
+        res.setHeader("Cache-Control", "no-cache");
+      } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    },
+  })
+);
 
 app.get(/.*/, (req, res) => {
-  res.sendFile(path.join(__dirname, "./frontend/dist", "index.html"));
+  res.setHeader("Cache-Control", "no-cache");
+  res.sendFile(path.join(distDir, "index.html"));
 });
 
 // Test DB connection before starting server
 (async () => {
   try {
-    await pool.getConnection();
+    const conn = await pool.getConnection();
+    conn.release();
     console.log("Connected to MySQL database.");
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);

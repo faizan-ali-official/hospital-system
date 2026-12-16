@@ -9,6 +9,7 @@ class DoctorController {
         .status(201)
         .json({ id: doctorId, doctor_name, specialization });
     } catch (err) {
+      console.error("DoctorController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -18,6 +19,7 @@ class DoctorController {
       const doctors = await Doctor.findAll();
       return res.json(doctors);
     } catch (err) {
+      console.error("DoctorController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -31,6 +33,7 @@ class DoctorController {
       }
       return res.json(doctor);
     } catch (err) {
+      console.error("DoctorController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -49,6 +52,7 @@ class DoctorController {
       }
       return res.json({ message: "Doctor updated successfully." });
     } catch (err) {
+      console.error("DoctorController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }
@@ -63,6 +67,7 @@ class DoctorController {
       await Doctor.delete(id);
       return res.json({ message: "Doctor deleted successfully." });
     } catch (err) {
+      console.error("DoctorController error:", err);
       return res.status(500).json({ message: "Server error." });
     }
   }

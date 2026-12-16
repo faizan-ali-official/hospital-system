@@ -48,12 +48,10 @@ class PatientSlipController {
       } = req.body;
       const created_by = req.user.id;
       if (slip_type_id === 1) {
-        const token_no = await PatientSlip.getNextTokenNoForToday();
         slipId = await PatientSlip.create({
           patient_name,
           doctor_id,
           fees_id,
-          token_no,
           created_by,
           slip_type_id,
           age,
@@ -76,7 +74,9 @@ class PatientSlipController {
           service_id,
           // is_card_holder,
         });
-        await PatientSlip.addServices(slipId, service_id);
+        if (Array.isArray(service_id) && service_id.length > 0) {
+          await PatientSlip.addServices(slipId, service_id);
+        }
       } else {
         slipId = await PatientSlip.create({
           patient_name,
@@ -94,7 +94,7 @@ class PatientSlipController {
           discount_id,
         });
       }
-      const fullData = await PatientSlip.findById(slipId);
+      const fullData = await PatientSlip.findCreatedById(slipId, slip_type_id);
       const slipWithDiscount = applyDiscountToSlip(fullData);
       return res
         .status(201)
